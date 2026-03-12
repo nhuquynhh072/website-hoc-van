@@ -1,0 +1,204 @@
+const API_URL = "https://script.google.com/macros/s/AKfycbz_VC3xNl9v0vRSfg6BRvFq2Xflj3ttnIdJgDlFSA90Omybjn-vwzVOAAemDDj9Ul9G_A/exec";
+
+async function guiDuLieu(tenHS, lopHS, doanVan, nhanXet, diem){
+
+try{
+
+await fetch(API_URL,{
+method:"POST",
+body: JSON.stringify({
+ten_hs: tenHS,
+lop: lopHS,
+doan_van: doanVan,
+nhan_xet: nhanXet,
+diem: diem
+})
+});
+
+console.log("Đã gửi dữ liệu");
+
+}catch(err){
+
+console.error("Lỗi gửi dữ liệu:",err);
+
+}
+
+}
+
+function renderExpression(level){
+
+const eyeL=document.getElementById('eyeL');
+const eyeR=document.getElementById('eyeR');
+const mouth=document.getElementById('mouth');
+const chibiBg=document.getElementById('chibiContainer');
+
+const colors={
+verygood:"#b3ffd6",
+good:"#a8fce2",
+avg:"#d8f3f0",
+shy:"#ffe0e7",
+bad:"#fff4c7"
+};
+
+chibiBg.style.background=colors[level]||"#a8fce2";
+
+eyeL.setAttribute("r",8);
+eyeR.setAttribute("r",8);
+eyeL.setAttribute("cy",90);
+eyeR.setAttribute("cy",90);
+
+mouth.setAttribute("d","M75 130 Q100 145 125 130");
+
+if(level==="verygood"){
+mouth.setAttribute("d","M70 125 Q100 170 130 125")
+}
+
+else if(level==="good"){
+mouth.setAttribute("d","M75 132 Q100 150 125 132")
+}
+
+else if(level==="avg"){
+mouth.setAttribute("d","M78 138 Q100 140 122 138")
+}
+
+else if(level==="bad"){
+mouth.setAttribute("d","M70 145 Q100 120 130 145")
+}
+
+}
+
+function extractWords(poem){
+return poem.toLowerCase()
+.replace(/[.,!?]/g," ")
+.split(/\s+/)
+.filter(w=>w.length>=2)
+}
+
+function checkOpening(text){
+
+let b=[];
+let s=[];
+const t=text.trim();
+
+if(/^[A-ZÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴĐ]/.test(t[0]))
+b.push("✔ Mở đoạn bằng chữ viết hoa.");
+else
+b.push("❗ Chưa mở đoạn bằng chữ viết hoa.");
+
+if(/tôi|em|mình/.test(t.toLowerCase()))
+b.push("✔ Có dùng ngôi thứ nhất.");
+else
+b.push("❗ Chưa dùng ngôi thứ nhất.");
+
+if(/bài thơ|tác giả/.test(t.toLowerCase()))
+b.push("✔ Có câu chủ đề.");
+else
+b.push("❗ Thiếu câu chủ đề.");
+
+s.push("Mở đoạn cần có câu chủ đề giới thiệu bài thơ.");
+
+return[b,s]
+
+}
+
+function checkBody(text,poemWords){
+
+let b=[];
+let s=[];
+let used=false;
+
+for(let w of poemWords){
+
+if(text.toLowerCase().includes(w)){
+used=true;
+break
+}
+
+}
+
+if(used)
+b.push("✔ Có dùng từ trong bài thơ.");
+else
+b.push("❗ Chưa dùng từ từ bài thơ.");
+
+if(/vì|nên|nhưng|ngoài ra/.test(text.toLowerCase()))
+b.push("✔ Có từ liên kết.");
+else
+b.push("❗ Thiếu từ liên kết.");
+
+s.push("Nên sử dụng thêm từ liên kết.");
+
+return[b,s]
+
+}
+
+function checkEnding(text){
+
+let b=[];
+let s=[];
+
+if(/[.!?…]$/.test(text.trim()))
+b.push("✔ Kết đoạn đúng.");
+else
+b.push("❗ Chưa có dấu kết đoạn.");
+
+if(/ý nghĩa|cảm xúc|bản thân/.test(text.toLowerCase()))
+b.push("✔ Có khẳng định lại cảm xúc.");
+else
+b.push("❗ Chưa khẳng định cảm xúc.");
+
+s.push("Nên khẳng định lại cảm xúc cuối đoạn.");
+
+return[b,s]
+
+}
+
+function classifyLevel(t){
+
+if(t===0) return "verygood";
+if(t<=2) return "good";
+if(t<=4) return "avg";
+if(t<=6) return "shy";
+
+return "bad"
+
+}
+
+function generateFeedback(){
+
+const poem=document.getElementById("poemInput").value;
+const text=document.getElementById("studentInput").value;
+
+const poemWords=extractWords(poem);
+
+const [openB]=checkOpening(text);
+const [bodyB]=checkBody(text,poemWords);
+const [endB]=checkEnding(text);
+
+const totalBad=[...openB,...bodyB,...endB]
+.filter(x=>x.startsWith("❗")).length;
+
+const level=classifyLevel(totalBad);
+
+renderExpression(level);
+
+const messages={
+verygood:"Bài viết rất tốt!",
+good:"Bài viết khá tốt.",
+avg:"Bài viết cơ bản.",
+shy:"Cần cải thiện thêm.",
+bad:"Nên viết lại đoạn cảm nhận."
+};
+
+const feedback=messages[level];
+
+document.getElementById("overallFeedback").innerText=feedback;
+
+const tenHS=document.getElementById("studentName").value;
+const lopHS=document.getElementById("studentClass").value;
+
+const diem=10-totalBad;
+
+guiDuLieu(tenHS,lopHS,text,feedback,diem)
+
+}
